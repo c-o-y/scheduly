@@ -1,0 +1,27 @@
+# Local and generated files
+.DS_Store
+.git/
+.build/
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+.swiftpm/
+node_modules/
+.venv/
+__pycache__/
+*.log
+
+# Credentials and local records
+.env
+.env.*
+!.env.example
+*credentials*.json
+*token*.json
+*.pem
+*.key
+*.p12
+*.mobileprovision
+*.sqlite*
+*.db*
+private-config/
