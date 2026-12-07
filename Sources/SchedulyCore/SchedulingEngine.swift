@@ -10,7 +10,8 @@ public struct BusyInterval: Equatable, Sendable {
     }
 }
 
-public struct AvailableSlot: Equatable, Sendable {
+public struct AvailableSlot: Identifiable, Equatable, Sendable {
+    public var id: Date { start }
     public let start: Date
     public let end: Date
 
@@ -66,11 +67,11 @@ public enum SchedulingEngine {
             preferences.bufferMinutes >= 0
         else { return [] }
 
-        let duration = TimeInterval(preferences.durationMinutes * 60)
-        let increment = TimeInterval(preferences.incrementMinutes * 60)
-        let leadTime = TimeInterval(preferences.minimumLeadMinutes * 60)
-        let buffer = TimeInterval(preferences.bufferMinutes * 60)
-        let earliestStart = roundedUp(now.addingTimeInterval(leadTime), by: increment)
+        let duration = TimeInterval(preferences.durationMinutes) * 60
+        let increment = TimeInterval(preferences.incrementMinutes) * 60
+        let leadTime = TimeInterval(preferences.minimumLeadMinutes) * 60
+        let buffer = TimeInterval(preferences.bufferMinutes) * 60
+        let earliestStart = roundedUp(now.addingTimeInterval(leadTime), by: increment, calendar: calendar)
 
         let blocked = merge(
             busyIntervals.compactMap { interval in
@@ -87,12 +88,14 @@ public enum SchedulingEngine {
 
         for offset in 0..<preferences.searchDays {
             guard let day = calendar.date(byAdding: .day, value: offset, to: firstDay),
-                  let windowStart = calendar.date(byAdding: .hour, value: preferences.dayStartHour, to: day),
-                  let windowEnd = calendar.date(byAdding: .hour, value: preferences.dayEndHour, to: day)
+                  let windowStart = calendar.date(bySettingHour: preferences.dayStartHour, minute: 0, second: 0, of: day),
+                  let windowEnd = preferences.dayEndHour == 24
+                    ? calendar.date(byAdding: .day, value: 1, to: day)
+                    : calendar.date(bySettingHour: preferences.dayEndHour, minute: 0, second: 0, of: day)
             else { continue }
 
             var candidateStart = max(windowStart, earliestStart)
-            candidateStart = roundedUp(candidateStart, by: increment)
+            candidateStart = roundedUp(candidateStart, by: increment, calendar: calendar)
 
             while candidateStart.addingTimeInterval(duration) <= windowEnd {
                 let candidate = AvailableSlot(
@@ -115,9 +118,10 @@ public enum SchedulingEngine {
         return results
     }
 
-    private static func roundedUp(_ date: Date, by increment: TimeInterval) -> Date {
-        let value = date.timeIntervalSinceReferenceDate
-        return Date(timeIntervalSinceReferenceDate: ceil(value / increment) * increment)
+    private static func roundedUp(_ date: Date, by increment: TimeInterval, calendar: Calendar) -> Date {
+        let midnight = calendar.startOfDay(for: date)
+        let elapsed = date.timeIntervalSince(midnight)
+        return midnight.addingTimeInterval(ceil(elapsed / increment) * increment)
     }
 
     private static func merge(_ intervals: [BusyInterval]) -> [BusyInterval] {
