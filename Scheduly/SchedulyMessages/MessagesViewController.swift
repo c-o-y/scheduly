@@ -4,47 +4,48 @@ import UIKit
 
 final class MessagesViewController: MSMessagesAppViewController {
     private var hostingController: UIHostingController<MessageAvailabilityView>?
-    private let availabilityStore = MessageAvailabilityStore()
+    private let availabilityStore = CalendarAvailabilityStore()
+    private var inserting = false
 
     override func willBecomeActive(with conversation: MSConversation) {
         super.willBecomeActive(with: conversation)
-        availabilityStore.load()
+        availabilityStore.refresh()
     }
 
     override func viewDidLoad() {
         super.viewDidLoad()
-
-        let rootView = MessageAvailabilityView(store: availabilityStore) { [weak self] slot, meetingMode in
-            self?.draftMessage(for: slot, meetingMode: meetingMode)
-        }
-        let hostingController = UIHostingController(rootView: rootView)
-        self.hostingController = hostingController
-
-        addChild(hostingController)
-        hostingController.view.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(hostingController.view)
+        let rootView = MessageAvailabilityView(store: availabilityStore, selectSlot: { [weak self] proposal in
+            self?.draftMessage(proposal)
+        }, expand: { [weak self] in self?.requestPresentationStyle(.expanded) })
+        let host = UIHostingController(rootView: rootView)
+        hostingController = host
+        addChild(host)
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(host.view)
         NSLayoutConstraint.activate([
-            hostingController.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            hostingController.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            hostingController.view.topAnchor.constraint(equalTo: view.topAnchor),
-            hostingController.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+            host.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            host.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            host.view.topAnchor.constraint(equalTo: view.topAnchor),
+            host.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
-        hostingController.didMove(toParent: self)
+        host.didMove(toParent: self)
     }
 
-    private func draftMessage(for slot: MessageSlot, meetingMode: MeetingMode) {
-        let day = slot.start.formatted(.dateTime.weekday(.wide))
-        let time = slot.start.formatted(date: .omitted, time: .shortened)
-        let text: String
-        switch meetingMode {
-        case .inPerson:
-            text = "Does \(day) at \(time) work in person?"
-        case .virtual:
-            text = "Does \(day) at \(time) work for a video call?"
+    private func draftMessage(_ proposal: MeetingProposal) {
+        guard !inserting else { return }
+        guard let conversation = activeConversation else {
+            availabilityStore.errorMessage = "Open a Messages conversation, then choose FindTime again."
+            return
         }
-        activeConversation?.insertText(text) { [weak self] error in
-            guard error == nil else { return }
-            Task { @MainActor in self?.dismiss() }
+        inserting = true
+        conversation.insertText(proposal.draft()) { [weak self] error in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.inserting = false
+                if let error { self.availabilityStore.errorMessage = error.localizedDescription; return }
+                self.availabilityStore.remember(proposal)
+                self.dismiss()
+            }
         }
     }
 }

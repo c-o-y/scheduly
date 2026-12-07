@@ -75,6 +75,16 @@
 			path = SchedulyMessages;
 			sourceTree = "<group>";
 		};
+		A20F17E13000000000000001 /* SchedulyCore */ = {
+            isa = PBXFileSystemSynchronizedRootGroup;
+            path = ../Sources/SchedulyCore;
+            sourceTree = "<group>";
+        };
+        A20F17E13000000000000002 /* Shared */ = {
+            isa = PBXFileSystemSynchronizedRootGroup;
+            path = Shared;
+            sourceTree = "<group>";
+        };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -101,6 +111,8 @@
 			children = (
 				F0CFE2F63048D24400DF3327 /* Scheduly */,
 				F0CFE3183048D43D00DF3327 /* SchedulyMessages */,
+                A20F17E13000000000000001 /* SchedulyCore */,
+                A20F17E13000000000000002 /* Shared */,
 				F0CFE3153048D43D00DF3327 /* Frameworks */,
 				F0CFE2F53048D24400DF3327 /* Products */,
 			);
@@ -142,6 +154,8 @@
 			);
 			fileSystemSynchronizedGroups = (
 				F0CFE2F63048D24400DF3327 /* Scheduly */,
+                A20F17E13000000000000001 /* SchedulyCore */,
+                A20F17E13000000000000002 /* Shared */,
 			);
 			name = Scheduly;
 			packageProductDependencies = (
@@ -164,6 +178,8 @@
 			);
 			fileSystemSynchronizedGroups = (
 				F0CFE3183048D43D00DF3327 /* SchedulyMessages */,
+                A20F17E13000000000000001 /* SchedulyCore */,
+                A20F17E13000000000000002 /* Shared */,
 			);
 			name = SchedulyMessages;
 			packageProductDependencies = (
@@ -378,7 +394,8 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+                CODE_SIGN_ENTITLEMENTS = Shared/Scheduly.entitlements;
+				CURRENT_PROJECT_VERSION = 2;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = FindTime;
@@ -411,7 +428,8 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+                CODE_SIGN_ENTITLEMENTS = Shared/Scheduly.entitlements;
+				CURRENT_PROJECT_VERSION = 2;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = FindTime;
@@ -443,7 +461,8 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "iMessage App Icon";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+                CODE_SIGN_ENTITLEMENTS = Shared/Scheduly.entitlements;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SchedulyMessages/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = FindTime;
@@ -472,7 +491,8 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "iMessage App Icon";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+                CODE_SIGN_ENTITLEMENTS = Shared/Scheduly.entitlements;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SchedulyMessages/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = FindTime;

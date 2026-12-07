@@ -1,271 +1,152 @@
+import EventKit
 import SwiftUI
+import UIKit
 
 struct ContentView: View {
-    @StateObject private var calendarStore = CalendarAvailabilityStore()
-    @AppStorage("preferredDuration") private var preferredDuration = 60
-    @AppStorage("bufferMinutes") private var bufferMinutes = 15
-    @State private var showingGoogleSetup = false
-
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
+    @StateObject private var store = CalendarAvailabilityStore()
+    @State private var selectedDay = Calendar.current.startOfDay(for: Date())
+    @State private var mode: MeetingMode = .inPerson
+    @State private var proposal: MeetingProposal?
+    @State private var showingSettings = false
+    private var currentDay: CalendarAvailabilityStore.SlotDay? {
+        store.groupedSlots.first { Calendar.current.isDate($0.date, inSameDayAs: selectedDay) }
+    }
     var body: some View {
         NavigationStack {
-            ZStack {
-                Color(.systemGroupedBackground).ignoresSafeArea()
-
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 24) {
-                        hero
-                        durationPicker
-                        googleMeetCard
-                        availabilityContent
-                        privacyNote
+            ScrollView {
+                VStack(alignment: .leading, spacing: 25) {
+                    hero
+                    if store.isDemo { demoBanner }
+                    controls
+                    if let saved = store.lastSaved {
+                        Label("\(store.isDemo ? "Demo event saved" : "Event saved") · \(saved.start.formatted(.dateTime.weekday(.abbreviated).hour().minute()))", systemImage: "checkmark.circle.fill")
+                            .font(.subheadline).foregroundStyle(.green).accessibilityIdentifier("savedEventBanner")
                     }
-                    .padding(20)
-                }
-            }
-            .navigationTitle("FindTime")
-            .navigationBarTitleDisplayMode(.inline)
-            .task {
-                calendarStore.durationMinutes = preferredDuration
-                calendarStore.bufferMinutes = bufferMinutes
-
-                // If we haven't asked yet, prompt for access; otherwise refresh.
-                switch calendarStore.state {
-                case .notRequested:
-                    await calendarStore.requestAccessAndRefresh()
-                default:
-                    await calendarStore.refreshIfAuthorized()
-                }
-            }
-            .onChange(of: preferredDuration) { _, newValue in
-                calendarStore.durationMinutes = newValue
-                calendarStore.recalculate()
-            }
-            .onChange(of: bufferMinutes) { _, newValue in
-                calendarStore.bufferMinutes = newValue
-                calendarStore.recalculate()
-            }
-            .sheet(isPresented: $showingGoogleSetup) {
-                GoogleCalendarSetupView()
-            }
-        }
-    }
-
-    private var hero: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Image(systemName: "calendar.badge.clock")
-                .font(.system(size: 40, weight: .semibold))
-                .foregroundStyle(.indigo)
-
-            Text("Find the hour.\nSend the text.")
-                .font(.system(size: 34, weight: .bold, design: .rounded))
-                .tracking(-0.8)
-
-            Text("FindTime finds open time on calendars already connected to this iPhone. Event names and details stay on your device.")
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var googleMeetCard: some View {
-        Button {
-            showingGoogleSetup = true
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "video.badge.plus")
-                    .font(.title3)
-                    .foregroundStyle(.indigo)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Google Meet links").font(.headline)
-                    Text("Connect Google Calendar to create links after a time is confirmed.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.leading)
-                }
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .foregroundStyle(.tertiary)
-            }
-            .cardStyle()
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var durationPicker: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("TIME NEEDED")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-
-            Picker("Duration", selection: $preferredDuration) {
-                Text("30 min").tag(30)
-                Text("60 min").tag(60)
-                Text("90 min").tag(90)
-            }
-            .pickerStyle(.segmented)
-        }
-    }
-
-    @ViewBuilder
-    private var availabilityContent: some View {
-        switch calendarStore.state {
-        case .notRequested:
-            permissionCard
-        case .loading:
-            HStack(spacing: 12) {
-                ProgressView()
-                Text("Checking your calendar…").foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 16)
-        case .denied:
-            VStack(alignment: .leading, spacing: 10) {
-                Label("Calendar access is off", systemImage: "calendar.badge.exclamationmark")
-                    .font(.headline)
-                Text("Open Settings → Privacy & Security → Calendars and allow FindTime full access.")
-                    .foregroundStyle(.secondary)
-            }
-            .cardStyle()
-        case .ready:
-            availableSlots
-        case .failed(let message):
-            VStack(alignment: .leading, spacing: 10) {
-                Label("Couldn’t load your calendar", systemImage: "exclamationmark.triangle")
-                    .font(.headline)
-                Text(message).foregroundStyle(.secondary)
-                Button("Try again") {
-                    Task { await calendarStore.requestAccessAndRefresh() }
-                }
-            }
-            .cardStyle()
-        }
-    }
-
-    private var permissionCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Connect your calendar").font(.title3.weight(.semibold))
-            Text("We use busy times only to calculate open slots. Nothing is sent anywhere in this prototype.")
-                .foregroundStyle(.secondary)
-
-            Button {
-                Task { await calendarStore.requestAccessAndRefresh() }
-            } label: {
-                Text("Show my free time")
-                    .fontWeight(.semibold)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 4)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(.indigo)
-        }
-        .cardStyle()
-    }
-
-    private var availableSlots: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Text("YOUR OPENINGS")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Button {
-                    Task { await calendarStore.refresh() }
-                } label: {
-                    Image(systemName: "arrow.clockwise")
-                }
-                .accessibilityLabel("Refresh calendar")
-            }
-
-            if calendarStore.groupedSlots.isEmpty {
-                Text("No open slots found in the next seven days.")
-                    .foregroundStyle(.secondary)
-                    .cardStyle()
-            } else {
-                ForEach(calendarStore.groupedSlots.prefix(7)) { day in
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text(day.title.uppercased())
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
-
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), spacing: 10)], spacing: 10) {
-                            ForEach(day.slots.prefix(6)) { slot in
-                                SlotButton(slot: slot)
-                            }
-                        }
+                    if let pending = store.pending, pending.start > Date() {
+                        Button { proposal = pending } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "message.badge").font(.title2)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("Your last proposal").font(.headline)
+                                    Text("\(pending.start.formatted(.dateTime.weekday(.abbreviated).hour().minute())) · review your proposal").font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer(); Image(systemName: "chevron.right").font(.caption)
+                            }.padding(16).background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+                        }.buttonStyle(.plain).accessibilityIdentifier("pendingProposalButton")
                     }
-                }
+                    availability
+                    Label("Your calendar stays yours", systemImage: "lock.shield")
+                        .font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 8)
+                }.padding(22)
             }
-        }
-    }
-
-    private var privacyNote: some View {
-        Label("Processed locally on this iPhone", systemImage: "lock.fill")
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, alignment: .center)
-            .padding(.top, 4)
-    }
-}
-
-private struct GoogleCalendarSetupView: View {
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            VStack(alignment: .leading, spacing: 22) {
-                Image(systemName: "calendar.badge.plus")
-                    .font(.system(size: 42))
-                    .foregroundStyle(.indigo)
-                Text("Connect Google Calendar")
-                    .font(.largeTitle.bold())
-                Text("Availability already works through calendars on your iPhone. Google access is only needed to create a calendar event and Google Meet link after your friend confirms.")
-                    .foregroundStyle(.secondary)
-                Label("You’ll sign in on Google’s own consent screen.", systemImage: "safari")
-                Label("FindTime will request calendar-event access, not your messages.", systemImage: "lock.shield")
-                Label("Your Google OAuth client still needs to be configured before this button can go live.", systemImage: "wrench.and.screwdriver")
-                Spacer()
-                Button("Google setup not configured yet") {}
-                    .buttonStyle(.borderedProminent)
-                    .tint(.indigo)
-                    .disabled(true)
-                    .frame(maxWidth: .infinity)
-            }
-            .padding(24)
+            .background(Color(.systemGroupedBackground)).refreshable { store.refresh() }
+            .navigationTitle("FindTime").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { showingSettings = true } label: { Image(systemName: "slider.horizontal.3") }
+                        .accessibilityLabel("Preferences").accessibilityIdentifier("settingsButton")
                 }
             }
-        }
-    }
-}
-
-private struct SlotButton: View {
-    let slot: AvailableSlot
-
-    var body: some View {
-        Button(action: {}) {
-            VStack(spacing: 3) {
-                Text(slot.start.formatted(date: .omitted, time: .shortened)).font(.headline)
-                Text("to \(slot.end.formatted(date: .omitted, time: .shortened))")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            .tint(FindTimeStyle.accent).task { store.refresh() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active {
+                    store.refresh()
+                    if !store.groupedSlots.contains(where: { Calendar.current.isDate($0.date, inSameDayAs: selectedDay) }) {
+                        selectedDay = Calendar.current.startOfDay(for: Date())
+                    }
+                }
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
-            .background(.indigo.opacity(0.1), in: RoundedRectangle(cornerRadius: 14))
+            .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)) { _ in if !store.isDemo { store.refresh() } }
+            .onChange(of: store.durationMinutes) { _, _ in store.updatePreferences() }
+            .sheet(item: $proposal) { ProposalSheet(store: store, proposal: $0) }
+            .sheet(isPresented: $showingSettings) { SchedulingSettingsView(store: store) }
         }
-        .buttonStyle(.plain)
+    }
+    private var hero: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 8) {
+                Image(systemName: "calendar.badge.clock").font(.title3)
+                Text("LESS BACK-AND-FORTH").font(.caption2.weight(.bold)).tracking(1.6)
+            }.foregroundStyle(FindTimeStyle.accent)
+            Text("Find the hour.\nSend the text.")
+                .font(.system(size: 36, weight: .bold, design: .rounded)).tracking(-1.2).fixedSize(horizontal: false, vertical: true)
+            Text("Pick an opening. Make a plan.\nKeep the rest of your calendar private.")
+                .font(.subheadline).foregroundStyle(.secondary).lineSpacing(4)
+        }.padding(.top, 8)
+    }
+    private var demoBanner: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "sparkles").padding(.top, 2)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Take it for a spin").font(.subheadline.weight(.semibold))
+                Text("Sample calendar · no account needed").font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button("Connect") { showingSettings = true }.font(.caption.weight(.semibold))
+        }
+        .padding(14).background(FindTimeStyle.accent.opacity(0.07), in: RoundedRectangle(cornerRadius: 16)).accessibilityIdentifier("demoBanner")
+    }
+    private var controls: some View {
+        VStack(alignment: .leading, spacing: 15) {
+            HStack {
+                Text("HOW LONG?").font(.caption2.weight(.bold)).tracking(1.2).foregroundStyle(.secondary)
+                Spacer()
+                Picker("Meeting type", selection: $mode) {
+                    ForEach(MeetingMode.allCases) { Label($0.title, systemImage: $0.icon).tag($0) }
+                }.pickerStyle(.menu).accessibilityIdentifier("meetingModePicker")
+            }
+            Picker("Duration", selection: $store.durationMinutes) {
+                ForEach([30, 60, 90], id: \.self) { Text("\($0) min").tag($0) }
+            }.pickerStyle(.segmented).accessibilityIdentifier("durationPicker")
+        }
+    }
+    @ViewBuilder private var availability: some View {
+        switch store.state {
+        case .ready:
+            VStack(alignment: .leading, spacing: 20) {
+                HStack {
+                    Text("YOUR NEXT 7 DAYS").font(.caption2.weight(.bold)).tracking(1.2).foregroundStyle(.secondary)
+                    Spacer()
+                    Button { store.refresh() } label: { Image(systemName: "arrow.clockwise") }
+                        .accessibilityLabel("Refresh openings").accessibilityIdentifier("refreshButton")
+                }
+                DayPicker(days: store.groupedSlots, selected: $selectedDay)
+                HStack(alignment: .firstTextBaseline) {
+                    Text(currentDay?.title ?? "Your openings").font(.title3.bold())
+                    Spacer()
+                    Text("\(currentDay?.slots.count ?? 0) options").font(.caption).foregroundStyle(.secondary)
+                }
+                if let day = currentDay, !day.slots.isEmpty {
+                    TimeSlotGrid(slots: day.slots) { proposal = MeetingProposal(start: $0.start, end: $0.end, mode: mode) }.accessibilityIdentifier("slotsGrid")
+                } else {
+                    VStack(spacing: 10) {
+                        Image(systemName: "moon.zzz").font(.largeTitle).foregroundStyle(FindTimeStyle.accent)
+                        Text("Nothing open here").font(.headline)
+                        Text("Try another day, a shorter duration, or wider hours in Preferences.").font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    }.frame(maxWidth: .infinity).padding(24).background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+                }
+                Text("\(store.bufferMinutes)-minute buffer after events · times in \(TimeZone.current.abbreviation() ?? TimeZone.current.identifier)").font(.caption).foregroundStyle(.secondary)
+            }.accessibilityIdentifier("availabilitySection")
+        case .loading:
+            ProgressView("Finding your openings…").frame(maxWidth: .infinity).padding(30)
+        case .notRequested, .denied, .failed:
+            VStack(alignment: .leading, spacing: 14) {
+                Text(store.state == .denied ? "Calendar access is off" : "Your free time, without the screenshots.").font(.title3.bold())
+                Text("Connect the calendars on your iPhone to find openings. Event details stay on your device.").font(.subheadline).foregroundStyle(.secondary)
+                if case .failed(let error) = store.state { Text(error).font(.footnote).foregroundStyle(.red) }
+                Button(store.state == .denied ? "Open Settings" : "Connect my calendar") {
+                    if store.state == .denied {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                    } else { Task { await store.requestAccess() } }
+                }.buttonStyle(.borderedProminent).accessibilityIdentifier("permissionButton")
+                Button("Try with a sample calendar") { store.useDemo() }.font(.subheadline)
+            }.padding(20).frame(maxWidth: .infinity, alignment: .leading).background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+        }
     }
 }
 
-private extension View {
-    func cardStyle() -> some View {
-        padding(18)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
-    }
-}
-
-#Preview {
-    ContentView()
+struct ContentView_Previews: PreviewProvider {
+    static var previews: some View { ContentView() }
 }
