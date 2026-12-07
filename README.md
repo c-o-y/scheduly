@@ -28,6 +28,23 @@ Automatic Google Meet creation is not connected: it requires a Google OAuth clie
 
 For a physical iPhone, select your Apple Developer team for both targets and register/enable `group.com.avihanjain.scheduly` for both bundle IDs. Real calendar access and the Messages extension still need a physical-device end-to-end check. No app-store submission, OAuth provisioning, or network backend is included.
 
+## Google Calendar API demo
+
+After confirming a time, you can save it directly to your primary Google calendar with the Python 3.9+ companion command. The iPhone app uses EventKit for its calendar access.
+
+1. In [Google’s OAuth 2.0 Playground](https://developers.google.com/oauthplayground/), authorize `https://www.googleapis.com/auth/calendar.events.owned` and exchange the authorization code for an **access token**. Use a test calendar account if you are trying the demo.
+2. Run the command below with your own meeting details and enter the short-lived access token when prompted. The command prints the link to the saved event.
+
+```sh
+python3 scripts/create_google_calendar_event.py \
+  --title 'Coffee' \
+  --start '2027-01-08T14:00:00-05:00' \
+  --end '2027-01-08T14:30:00-05:00' \
+  --location 'Campus café'
+```
+
+The command creates one event per successful run. It uses Google Calendar’s [Events: insert endpoint](https://developers.google.com/workspace/calendar/api/v3/reference/events/insert).
+
 ## Checks
 
 Use the installed Xcode toolchain if `xcode-select` points at Command Line Tools:
