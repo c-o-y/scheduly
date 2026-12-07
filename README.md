@@ -1,55 +1,51 @@
-# FindTime / Scheduly prototype
+# FindTime / Scheduly
 
-FindTime (project name: Scheduly) is an iMessage scheduling helper prototype. It finds open blocks on calendars already synced to an iPhone, lets the user choose in-person or virtual, applies an optional after-event buffer, and drafts a natural-language proposal.
+FindTime helps friends choose an opening and draft a text without sharing their calendar. Scheduly is the Xcode project name.
 
-## V1 boundary
+## Run
 
-- Native iPhone app plus iMessage extension
-- On-device calendar access through EventKit
-- 30, 60, or 90-minute duration
-- Search the next seven days from 9 AM to 9 PM
-- In-person or virtual proposal mode
-- Configurable 0–30 minute buffer after existing events
-- Tap a free slot to insert a draft into Messages
-- No chat reading, automatic sending, mutual-calendar matching, backend, or machine learning
+Open `Scheduly/Scheduly.xcodeproj`, choose the **Scheduly** scheme and an iPhone simulator, then press **⌘R**. Both app and extension schemes are checked in. The simulator starts with a labeled sample calendar and needs no account or calendar permission.
 
-## Architecture
+Choose 30, 60, or 90 minutes, pick a day, and tap an opening. Copy or share the proposal. After your friend confirms, save it to the demo calendar. The saved interval is removed from the suggested openings, including after relaunch.
 
-1. The containing iOS app requests calendar permission.
-2. EventKit events are converted to anonymous busy intervals on the device.
-3. `SchedulyCore` calculates valid time slots without knowing event names or attendees.
-4. The iMessage extension displays the slots and calls `MSConversation.insertText` after a tap.
-5. After confirmation, the containing app can add an in-person event. Google Calendar and Meet integration remain future work.
+For Messages, choose **SchedulyMessages**, run with Messages as the host, open a conversation, and select **+ → More → FindTime**. A tap inserts a text draft; the user taps Send. Reopen FindTime to review or save the pending proposal.
 
-## Current state
+## Working features
 
-The native project is at `Scheduly/Scheduly.xcodeproj` and contains:
+- Seven-day availability, all time slots accessible through a day picker.
+- In-person and video-call drafts, preview, copy, and native sharing.
+- Calendar access requested explicitly; denied access links to Settings and offers a separate demo mode.
+- EventKit integration for calendars already synced to the iPhone; calendar selection, busy all-day events, free/canceled-event handling, and change notifications.
+- Preferred hours and a 0–30 minute buffer after events.
+- Confirmed event creation with an optional place or existing video link and writable-calendar selection.
+- Conflict recheck and duplicate-save protection. Sending a proposal never books an event.
+- App Group preferences, demo bookings, and the latest pending proposal shared between app and extension.
+- One scheduling engine compiled into both targets and tested by the Swift package. Local wall-clock hours work across daylight saving and time zones with quarter-hour offsets.
 
-- A SwiftUI onboarding app that requests EventKit access and displays the next seven days of openings
-- An embedded iMessage extension with duration, meeting-mode, and after-event buffer controls
-- Tap-to-draft behavior using `MSConversation.insertText`; nothing is sent automatically
-- A remembered proposal with an explicit “Add event” action for confirmed in-person meetings
-- A Google Calendar connection explainer, visibly disabled until OAuth credentials are configured
-- On-device processing only; no backend or account system
+## Scope and remaining setup
 
-Google event and Meet creation are intentionally not active yet. They require a Google Cloud project, Calendar API enablement, an iOS OAuth client, and a user consent flow. The correct product flow is to create the event only after the other person confirms the proposed time, so declined proposals do not create calendar clutter.
+Automatic Google Meet creation is not connected: it requires a Google OAuth client and consent flow. Existing meeting links can be pasted into the event form. Google, Outlook, and iCloud availability works through accounts synced in iOS Calendar settings.
 
-This is a source snapshot of the prototype. Builds, calendar permissions and the Messages flow were not rerun while preparing this archive; runtime behavior remains to be checked in the current Xcode environment.
+For a physical iPhone, select your Apple Developer team for both targets and register/enable `group.com.avihanjain.scheduly` for both bundle IDs. Real calendar access and the Messages extension still need a physical-device end-to-end check. No app-store submission, OAuth provisioning, or network backend is included.
 
-Run the current tests with:
+## Checks
+
+Use the installed Xcode toolchain if `xcode-select` points at Command Line Tools:
 
 ```sh
+export DEVELOPER_DIR=/Users/avihanjain/Downloads/Xcode.app/Contents/Developer
 swift test
 ```
 
-If Xcode is installed at `~/Downloads/Xcode.app`, command-line builds can select it with:
+The package has 13 tests for overlap, duration, buffers, lead time, invalid inputs, overnight boundaries, DST, local time grids, and proposal persistence/drafts.
+
+The 11 store checks exercise the actual shared app/extension model with in-memory defaults and a sample calendar, without requesting access or reading/writing personal calendars:
 
 ```sh
-export DEVELOPER_DIR="$HOME/Downloads/Xcode.app/Contents/Developer"
+xcrun swiftc -parse-as-library Sources/SchedulyCore/*.swift \
+  Scheduly/Shared/CalendarAvailabilityStore.swift \
+  Checks/AvailabilityStoreChecks.swift -o /tmp/scheduly-store-checks
+/tmp/scheduly-store-checks
 ```
 
-## Open the project
-
-Open `Scheduly/Scheduly.xcodeproj` in Xcode. The project targets iOS 17.0. Use the containing app to request calendar access before checking the Messages extension. The standalone Swift package holds the scheduling logic and its tests.
-
-This private source snapshot excludes local build files, personal chat history and unrelated assets.
+Validation on December 6, 2026: all 13 package tests and 11 store checks passed. The final Xcode simulator build succeeded with no issues and launched the Scheduly app on iPhone 17 Pro. Direct Simulator UI interaction was denied by the computer-control tool, so a manual tap-through and Messages insertion were not verified in this session.
